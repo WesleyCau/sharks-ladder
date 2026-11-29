@@ -680,6 +680,12 @@ summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; bo
 .fold > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; gap: 0 12px; align-items: center; }
 .fold > summary ~ * { margin-top: 10px; }
 .fold-n { font-size: 14px; color: var(--muted); text-align: right; }
+/* the organiser's danger zone: shut until asked for */
+.dz { border-color: var(--bad); }
+.dz > summary { min-height: 44px; cursor: pointer; }
+.dz > summary h2 { color: var(--bad); }
+.dz-row { display: flex; justify-content: space-between; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
+.dz-row > div { flex: 1 1 240px; min-width: 0; }
 .subs { border-top: 1px solid var(--line); }
 .sub { border-bottom: 1px solid var(--line); }
 .subs > .sub:last-child { border-bottom: 0; }

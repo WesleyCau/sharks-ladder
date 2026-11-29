@@ -1175,16 +1175,10 @@ function orgLive(s) {
       return `<div class="row spread"><a href="#/court/${p.id}" class="back" style="min-height:0">${esc(p.name)}</a><span class="num muted">${r.finished ? "Finished" : roundName(r, r.at)} · ${r.done} of ${r.playable} games</span></div><span class="bar on-surface"><i style="width:${pct(r)}%"></i></span>`; }).join("")}</div>
 
   <div class="card"><h2>Finish the session</h2>
-    <p class="muted">Finishing locks the scores and updates every rating. ${!done ? "<b>No scores have been entered yet</b>, so there is nothing to finish. Go back to setup or delete the session instead." : pend ? `<b>${pend} games have no score</b> and will be recorded as not played.` : "All games have a score."}</p>
+    <p class="muted">Finishing locks the scores and updates every rating. ${!done ? "<b>No scores have been entered yet</b>, so there is nothing to finish. Back to setup and Delete are under Danger zone, at the bottom of this page." : pend ? `<b>${pend} games have no score</b> and will be recorded as not played.` : "All games have a score."}</p>
     ${errLine("live")}
     ${!done ? "" : app.closing ? `<p class="note" role="status"><b>Finishing…</b> Working out every rating, which can take a few seconds with pools of nine. The scores are safe.</p><div class="row"><button class="btn primary" disabled>Finishing…</button></div>`
-      : app.confirm === "close" ? `<div class="row"><button class="btn primary" data-act="close" data-sid="${s.id}">Yes, finish and update ratings</button><button class="btn" data-act="cancel">Not yet</button></div>` : `<button class="btn ${pend ? "" : "primary"}" data-act="ask" data-key="close">Finish session</button>`}
-    ${done ? "" : `<button class="btn" data-act="unstart" data-sid="${s.id}">Back to setup</button>`}</div>
-
-  <div class="card"><h2>${s.wasClosed ? "Delete the session" : "Reset or delete the session"}</h2>
-    <p class="muted">${s.wasClosed ? "This session was finished once and then reopened, so Reset is switched off. Deleting removes it and its scores for good."
-      : "For trying the app out. Reset clears every score and puts each pool back to round 1, keeping the players, pools and draw. Delete removes the session altogether."} Both ask you to confirm, and a backup is kept on this device first.</p>
-    <div class="row">${s.wasClosed ? "" : `<button class="btn danger" data-act="askReset" data-sid="${s.id}">Reset session</button>`}<button class="btn danger" data-act="askDelete" data-sid="${s.id}">Delete session</button></div></div>
+      : app.confirm === "close" ? `<div class="row"><button class="btn primary" data-act="close" data-sid="${s.id}">Yes, finish and update ratings</button><button class="btn" data-act="cancel">Not yet</button></div>` : `<button class="btn ${pend ? "" : "primary"}" data-act="ask" data-key="close">Finish session</button>`}</div>
 
   <form class="card" data-form="sub" data-sid="${s.id}"><h2>Substitute a player</h2>
     <p class="muted">The replacement takes over every game the first player has not played yet.</p>
@@ -1205,7 +1199,20 @@ function orgLive(s) {
     <p class="muted">Mark a game as not played if it will not happen in this session. ${!open.length ? "Every game has a score." : `${open.length === 1 ? "1 game has" : open.length + " games have"} no score${marked ? `, ${marked} marked not played` : ""}.`}</p>
     ${!app.showSkip || !open.length ? "" : s.pools.map(p => { const gs = poolGames(s, p).filter(g => g.status !== "done" && !Ladder.deadGame(s, g));
       return gs.length ? `<h3>${esc(p.name)}</h3><div class="results">${gs.map(g => `<div class="res"><span class="rd">R${g.round + 1}</span><span class="who">${teamLine(g.t1)} v ${teamLine(g.t2)}${g.status === "skipped" ? ' <span class="sc muted">not played</span>' : ""}</span>
-        <button class="btn small" data-act="skip" data-sid="${s.id}" data-gid="${g.id}" data-skip="${g.status === "skipped" ? "" : "1"}">${g.status === "skipped" ? "Restore" : "Not played"}</button></div>`).join("")}</div>` : ""; }).join("")}</div>`;
+        <button class="btn small" data-act="skip" data-sid="${s.id}" data-gid="${g.id}" data-skip="${g.status === "skipped" ? "" : "1"}">${g.status === "skipped" ? "Restore" : "Not played"}</button></div>`).join("")}</div>` : ""; }).join("")}</div>
+
+  ${dangerZone(s, done)}`;
+}
+/* Everything on the live page that undoes a night's work, kept shut at the bottom so it is not next to the buttons
+   used all evening. Each one does what it did before. */
+function dangerZone(s, done) {
+  const row = (title, text, btn) => `<div class="dz-row"><div><b>${title}</b><br><span class="muted">${text}</span></div>${btn}</div>`;
+  return `<details class="card fold dz" data-fold="dz"${app.dangerOpen ? " open" : ""}>
+    <summary><h2>Danger zone</h2><span class="fold-n">${[done ? "" : "Back to setup", s.wasClosed ? "" : "Reset", "Delete"].filter(Boolean).join(", ")}</span></summary>
+    <p class="muted">Not needed on a normal night. Reset and Delete ask you to confirm, and a backup is kept on this device first.</p>
+    ${done ? "" : row("Back to setup", "Nothing has been scored yet, so the session can go back to choosing players and pools.", `<button class="btn" data-act="unstart" data-sid="${s.id}">Back to setup</button>`)}
+    ${s.wasClosed ? "" : row("Reset session", "Clears every score and puts each pool back to round 1. The players, pools and draw stay.", `<button class="btn danger" data-act="askReset" data-sid="${s.id}">Reset session</button>`)}
+    ${row("Delete session", s.wasClosed ? "This session was finished once and then reopened, so Reset is switched off. Deleting removes it and its scores for good." : "Removes the session and every score in it for good.", `<button class="btn danger" data-act="askDelete" data-sid="${s.id}">Delete session</button>`)}</details>`;
 }
 
 function orgPlayers() {
@@ -1726,7 +1733,7 @@ document.addEventListener("change", async e => {
 });
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches('[role="button"][data-act], th.sortable')) { e.preventDefault(); e.target.click(); } });
 /* a fold opened or shut on the player page: remembered, so the next redraw leaves it as it is (toggle does not bubble) */
-document.addEventListener("toggle", e => { const k = e.target && e.target.dataset && e.target.dataset.fold; if (k && app.fold) app.fold.m[k] = e.target.open; }, true);
+document.addEventListener("toggle", e => { const k = e.target && e.target.dataset && e.target.dataset.fold; if (k === "dz") app.dangerOpen = e.target.open; else if (k && app.fold) app.fold.m[k] = e.target.open; }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && (app.flow || app.dialog)) { app.flow = null; app.dialog = null; render(); } });
 /* ---------- drag a player between pools: mouse straight away, touch after a press and hold ---------- */
 const drag = { pid: null, x: 0, y: 0, active: false, touch: false, timer: 0, ghost: null, zone: null, suppress: false };
@@ -1813,6 +1820,6 @@ window.addEventListener("popstate", () => {
   if (app.flow || app.dialog) { app.flow = null; app.dialog = null; render(); }      // Back pressed with a screen open: close it
   afterOverlay.splice(0).forEach(fn => fn());
 });
-window.addEventListener("hashchange", () => { app.jump = null; app.showSkip = false; app.flow = null; app.err = {}; app.dialog = null; app.confirm = null; app.sel = null; app.edit = null; toTop(); render(); });
+window.addEventListener("hashchange", () => { app.jump = null; app.showSkip = false; app.dangerOpen = false; app.flow = null; app.err = {}; app.dialog = null; app.confirm = null; app.sel = null; app.edit = null; toTop(); render(); });
 
 boot();
