@@ -256,7 +256,7 @@ tr.off td { color: var(--muted); }
 .lrow.head .l-rt, .lrow.head .l-ch { font-size: 12px; font-weight: 600; color: var(--muted); }
 @media (max-width: 640px) {
   .lrow { grid-template-columns: 2.2ch minmax(0, 1fr) auto auto; grid-template-areas: "rk nm rt ch" ". trk trk trk"; gap: 4px 10px; }
-  .trk .gl { top: 2px; bottom: -8px; }      /* clear of the line of text above */
+  .trk .gl { top: -4px; bottom: -8px; }
 }
 
 /* rating history */

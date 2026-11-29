@@ -1708,9 +1708,8 @@ const LIVE_INPUTS = new Set(["q", "newdate", "rq", "meq", "scode", "pq"]);
 document.addEventListener("input", e => {
   if (!e.target.id) return;
   app.form[e.target.id] = e.target.value;
-  if (LIVE_INPUTS.has(e.target.id) && !e.isComposing) render();      // these filter or preview as you type
+  if (LIVE_INPUTS.has(e.target.id)) render();      // these filter or preview as you type
 });
-document.addEventListener("compositionend", e => { if (LIVE_INPUTS.has(e.target.id)) { app.form[e.target.id] = e.target.value; render(); } });
 document.addEventListener("change", async e => {
   if (e.target.id === "importfile") {
     const file = e.target.files[0];
