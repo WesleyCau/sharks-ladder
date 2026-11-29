@@ -186,8 +186,8 @@ const isHomeScreenApp = () => navigator.standalone === true || (window.matchMedi
    close button over the page and stops responding after a scroll. Opened from a Home Screen icon the app already fills the screen. */
 const fsCan = () => { const d = document.documentElement; return !isIOS() && !isHomeScreenApp() && d.clientWidth >= 700 && !!(d.requestFullscreen || d.webkitRequestFullscreen); };
 function fsEnter() {
-  const d = document.documentElement;
-  try { const p = (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the browser said no: stay as we are */ }
+  const d = document.documentElement, no = () => toast("This browser would not go full screen.");
+  try { const p = (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (p && p.catch) p.catch(no); } catch (e) { no(); }
 }
 function fsExit() {
   try { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(() => {}); } catch (e) { /* already out */ }
@@ -304,7 +304,7 @@ function shell(body) {
   ${app.online ? "" : '<div class="offline">No connection. Scores will not save until it is back.</div>'}
   ${app.be.kind === "local" ? '<div class="demo">Single-device mode: everything is saved in this browser only.</div>' : ""}
   ${app.needCode ? codeCard() : ""}
-  <main class="${route === "board" ? "wide" : route === "pickleball" ? "bleed" : ""}">${body}</main>`;
+  <main class="${route === "board" ? "wide" : route === "pickleball" ? "bleed" : route === "org" && ["players", "history", "settings"].includes(location.hash.split("/")[2]) ? "narrow" : ""}">${body}</main>`;
 }
 const errLine = area => (app.err[area] ? `<p class="err" role="alert">${esc(app.err[area])}</p>` : "");
 /* One game as a scoreboard: a row per pair, names on the left, score on the right. */
@@ -442,8 +442,16 @@ function resultRows(s, pool, canEdit, upto) {
 /* ---------- availability ---------- */
 const season = () => Ladder.seasonOf(app.st);
 const availOn = () => app.be.kind !== "server";      // the laptop version has no availability: it is for the hosted site
-/* league nights still to come: today or later, and not already played */
-const nightsLeft = () => season().dates.filter(d => d >= todayIso() && !closedSess().some(x => x.date === d));
+/* a league night whose session has been started: it is being played, so there is nothing left to answer */
+const startedOn = d => app.st.sessions.find(x => x.date === d && x.status === "live");
+const playingNote = () => {
+  const s = season().dates.map(startedOn).find(Boolean);
+  if (!s) return "";
+  const n = s.pools.reduce((k, p) => k + p.players.length, 0);
+  return `<p class="note"><b>${esc(shortDay(s.date))}</b> has started: ${n} players in ${s.pools.length} pool${s.pools.length === 1 ? "" : "s"}, so its answers are closed. <a href="#/"><b>See the games</b></a>.</p>`;
+};
+/* league nights still to come: today or later, and not started or played */
+const nightsLeft = () => season().dates.filter(d => d >= todayIso() && !closedSess().some(x => x.date === d) && !startedOn(d));
 const availNav = () => availOn() && nightsLeft().length > 0;
 const shortDay = d => new Date(d + "T00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 function closesAt(date) { const x = season(), d = new Date(date + "T" + x.time); d.setDate(d.getDate() - x.days); return d; }
@@ -462,13 +470,14 @@ function codeCard() {
 function viewIn() {
   if (!availOn()) return `<div class="head"><h1>Availability</h1><p class="muted">Availability is on the league's website, not on this laptop version.</p></div>`;
   const nights = nightsLeft();
-  if (!nights.length) return `<div class="av"><div class="head"><h1>Availability</h1><p class="muted">No league nights are set at the moment.</p></div>
-    <a class="btn" href="#/org/settings">Organiser: set the season's nights</a></div>`;
+  const playing = playingNote();
+  if (!nights.length) return `<div class="av"><div class="head"><h1>Availability</h1><p class="muted">${playing ? "No later league nights are set." : "No league nights are set at the moment."}</p></div>
+    ${playing}<a class="btn" href="#/org/settings">Organiser: set the season's nights</a></div>`;
   const id = me();
   if (!id) {
     const q = (app.form.meq || "").toLowerCase();
     const list = Object.values(app.st.players).filter(p => p.active && (!q || p.name.toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name));
-    return `<div class="av"><div class="head"><h1>Who are you?</h1><p class="muted">Tap your name once. This phone will remember it.</p></div>
+    return `<div class="av">${playing}<div class="head"><h1>Who are you?</h1><p class="muted">Tap your name once. This phone will remember it.</p></div>
       <label class="field">Find your name<input id="meq" type="search" value="${esc(app.form.meq || "")}" placeholder="Start typing"></label>
       <div class="av-pick">${list.map(p => `<button data-act="me" data-pid="${p.id}">${esc(p.name)}</button>`).join("") || '<p class="muted">Nobody by that name. Ask the organiser to add you.</p>'}</div></div>`;
   }
@@ -479,7 +488,7 @@ function viewIn() {
   const names = ids => ids.map(p => ({ p, n: nm(p) })).sort((a, b) => a.n.localeCompare(b.n)).map(x => (x.p === id ? `<b>${esc(x.n)}</b>` : esc(x.n))).join(", ") || "Nobody yet";
   const sizes = poolSizes(c.in.length), later = nights.slice(1);
   const allIn = nights.every(d => saidFor(d, id) === "in" || isShut(d));
-  return `<div class="av">
+  return `<div class="av">${playing}
     <div class="av-who"><span class="av-dot" aria-hidden="true">${esc(initials)}</span><div><b>${esc(nm(id))}</b><button class="linkbtn" data-act="notme" style="margin-left:0;padding-left:0">Not you?</button></div></div>
     <div class="av-ask"><div class="av-head"><p class="av-q">Playing <em>${esc(shortDay(first))}</em>?</p>${pill(mine, shut)}</div>
       ${btns(first, mine, "av-btns", shut)}
@@ -639,7 +648,8 @@ function ratingBoard(last, hist) {
   const find = (app.form.rq || "").trim().toLowerCase(), shownIds = find ? ids.filter(id => nm(id).toLowerCase().includes(find)) : ids;
   const poolOf = id => { const p = last && last.pools.find(q => q.players.includes(id)); return p ? p.name : ""; };
   const lastDay = last ? sessLabels()[last.id] : "";
-  return `<p class="muted">All ${ids.length} players after ${games} games. The tick marks where a player was seeded and the dot is their 4DR now, so the line between them is how far they have moved. Tap a player for their full record.</p>
+  const gone = ids.filter(id => !P(id).active).length;
+  return `<p class="muted">All ${ids.length} players after ${games} games${gone ? ` (${ids.length - gone} in the league now, ${gone} dropped out)` : ""}. The tick marks where a player was seeded and the dot is their 4DR now, so the line between them is how far they have moved. Tap a player for their full record.</p>
     <p class="muted small">${app.st.league.rating === "played"
       ? "4DR here uses the club's per-game formula, each game counted in the order it was played: the same method as pickleballranker."
       : "4DR here uses the club's per-game formula, with each night averaged over every order its rounds could have been played in, so a result counts the same whenever it happened. It can differ by a few hundredths from the play-order figure on pickleballranker."} This site is a prototype for next season, loaded with Season 7's results.</p>
@@ -659,7 +669,7 @@ function ratingBoard(last, hist) {
           <span class="l-ch">${ch === null ? "" : `<span class="${ch < 0 ? "dn" : "up"}">${sgn(ch)}</span>`}</span></li>`;
       }).join("")}
     </ol></div>
-    <p class="muted">Ratings update when the organiser finishes a session. Every game in a session counts the same, whatever order it was played in.</p>`;
+    <p class="muted">Ratings update when the organiser finishes a session.${app.st.league.rating === "played" ? "" : " Every game in a session counts the same, whatever order it was played in."}</p>`;
 }
 
 /* A box on the player page was tapped: go to the part it is about and flash it. The scroll is immediate, and render() repeats
@@ -1199,11 +1209,14 @@ function orgLive(s) {
 }
 
 function orgPlayers() {
-  const list = Object.values(app.st.players).sort((a, b) => a.name.localeCompare(b.name));
+  const all = Object.values(app.st.players).sort((a, b) => a.name.localeCompare(b.name)), find = (app.form.pq || "").trim().toLowerCase();
+  const list = find ? all.filter(p => p.name.toLowerCase().includes(find) || p.id === app.edit) : all;
   return `<form class="card" data-form="addplayer"><h2>Add a player</h2>
       <div class="row" style="align-items:flex-end"><label class="field">Name<input id="newname" type="text" autocomplete="off" value="${esc(app.form.newname || "")}"></label>
       <label class="field">Starting level${seedOptions("newseed")}</label><button class="btn primary" type="submit">Add player</button></div>${errLine("attend")}</form>
-    <div class="card"><h2>Players <span class="muted num">(${list.filter(p => p.active).length} active)</span></h2>${errLine("players")}
+    <div class="card"><h2>Players <span class="muted num">(${all.filter(p => p.active).length} active)</span></h2>${errLine("players")}
+      <input id="pq" type="search" placeholder="Find a player" value="${esc(app.form.pq || "")}" aria-label="Find a player">
+      ${list.length ? "" : '<p class="muted">No player matches.</p>'}
       <div class="results">${list.map(p => {
         const t = app.st.ratings.totals[p.id] || { w: 0, l: 0 };
         if (app.edit === p.id) return `<form class="res" data-form="rename" data-pid="${p.id}" style="grid-template-columns:1fr auto auto"><input id="rename" type="text" value="${esc(app.form.rename ?? p.name)}" aria-label="Name"><button class="btn small primary" type="submit">Save</button><button class="btn small" type="button" data-act="cancel">Cancel</button></form>`;
@@ -1691,11 +1704,13 @@ document.addEventListener("submit", e => {
   e.preventDefault();
   FORMS[form.dataset.form]?.(form);
 });
+const LIVE_INPUTS = new Set(["q", "newdate", "rq", "meq", "scode", "pq"]);
 document.addEventListener("input", e => {
   if (!e.target.id) return;
   app.form[e.target.id] = e.target.value;
-  if (e.target.id === "q" || e.target.id === "newdate" || e.target.id === "rq" || e.target.id === "meq" || e.target.id === "scode") render();
+  if (LIVE_INPUTS.has(e.target.id) && !e.isComposing) render();      // these filter or preview as you type
 });
+document.addEventListener("compositionend", e => { if (LIVE_INPUTS.has(e.target.id)) { app.form[e.target.id] = e.target.value; render(); } });
 document.addEventListener("change", async e => {
   if (e.target.id === "importfile") {
     const file = e.target.files[0];

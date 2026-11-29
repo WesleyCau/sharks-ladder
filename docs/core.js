@@ -431,6 +431,7 @@
   function availCheck(st, a) {
     const date = String(a.date || ""), p = st.players[a.pid];
     if (!seasonOf(st).dates.includes(date)) fail("date", "That night is not in the league calendar.");
+    if (st.sessions.some(s => s.date === date && s.status !== "setup")) fail("started", "That night has already started.");
     if (!p) fail("missing", "Player not found.");
     if (!p.active) fail("inactive", `${p.name} is marked as dropped out. Ask the organiser.`);
     if (a.v !== "in" && a.v !== "out" && a.v != null && a.v !== "") fail("invalid", "Choose in or out.");

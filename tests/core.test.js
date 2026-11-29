@@ -445,6 +445,22 @@ test("eights and nines play pickleballranker's rounds, slots in pool order", () 
   throwsCode(() => L.apply(st, "league.update", { schedule: "random" }, true), "invalid");
 });
 
+test("availability: a night that has started takes no more answers", () => {
+  const st = league(8), ids = Object.keys(st.players);
+  L.apply(st, "season.set", { dates: ["2026-12-04", "2026-12-11"] }, true);
+  L.apply(st, "avail.set", { date: "2026-12-04", pid: ids[0], v: "in" }, false);
+  const sid = L.apply(st, "session.create", { date: "2026-12-04" }, true).id;
+  ids.forEach(pid => L.apply(st, "session.attend", { sid, pid, on: true }, true));
+  L.apply(st, "avail.set", { date: "2026-12-04", pid: ids[1], v: "out" }, false);            // still being set up: answers count
+  L.apply(st, "session.attend", { sid, pid: ids[1], on: true }, true);
+  L.apply(st, "session.assign", { sid }, true);
+  L.apply(st, "session.start", { sid }, true);
+  throwsCode(() => L.apply(st, "avail.set", { date: "2026-12-04", pid: ids[2], v: "out" }, false), "started");
+  L.apply(st, "avail.set", { date: "2026-12-11", pid: ids[2], v: "out" }, false);            // a later night is still open
+  L.apply(st, "session.unstart", { sid }, true);
+  L.apply(st, "avail.set", { date: "2026-12-04", pid: ids[2], v: "out" }, false);            // back in setup: open again
+});
+
 test("ratings as played: each game in order, as the old site; the setting re-rates the season both ways", () => {
   const st = L.emptyState("T");
   assert.strictEqual(st.league.rating, "average");
