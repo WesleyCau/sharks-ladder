@@ -1,7 +1,8 @@
 /* A stand-in for the Firebase Realtime Database SDK, in memory, for tests/backend.test.js.
    It keeps one JSON tree, drops nulls and empty branches the way the real database does, and
-   lets a test write "behind the app's back" (quiet) to play a second device. */
-const fake = { data: {}, subs: [], connected: true, infoSubs: [] };
+   lets a test write "behind the app's back" (quiet) to play a second device. A test can also set
+   gate(path, value) to play the database rules: a write it turns down is refused as the real one refuses it. */
+const fake = { data: {}, subs: [], connected: true, infoSubs: [], gate: null };
 globalThis.__fakeDb = fake;
 
 const parts = p => String(p || "").split("/").filter(Boolean);
@@ -37,6 +38,10 @@ fake.read = path => clone(clean(valueAt(path)));
 fake.setConnected = on => { fake.connected = on; fake.infoSubs.forEach(cb => cb({ val: () => on })); };
 fake.flush = () => settle(false);
 
+function allow(path, value) {
+  if (fake.gate && !fake.gate(path, value)) throw Object.assign(new Error("PERMISSION_DENIED: Permission denied"), { code: "PERMISSION_DENIED" });
+}
+
 export const getDatabase = () => ({});
 export const ref = (db, path) => ({ path: path === undefined || path === "/" ? "" : path });
 export function onValue(r, cb) {
@@ -45,14 +50,16 @@ export function onValue(r, cb) {
   cb(snap(r.path));
 }
 export async function update(r, changes) {
+  for (const k of Object.keys(changes)) allow(r.path ? r.path + "/" + k : k, changes[k]);
   for (const k of Object.keys(changes)) setAt(r.path ? r.path + "/" + k : k, changes[k]);
   settle(false);
 }
-export async function set(r, value) { setAt(r.path, value); settle(false); }
+export async function set(r, value) { allow(r.path, value); setAt(r.path, value); settle(false); }
 export async function get(r) { return snap(r.path); }
 export async function runTransaction(r, fn) {
   const next = fn(clone(clean(valueAt(r.path))));
   if (next === undefined) return { committed: false, snapshot: snap(r.path) };
+  allow(r.path, next);
   setAt(r.path, next);
   settle(false);
   return { committed: true, snapshot: snap(r.path) };

@@ -22,6 +22,7 @@ async function test(name, fn) {
   const be = await Backends.firebase({ databaseURL: "stand-in", sdkBase: pathToFileURL(path.join(__dirname, "fake-firebase")).href + "/" }, j => { state = j.state; }, on => { online = on; });
   const db = global.__fakeDb;
   be.start();
+  const ok2 = async (d, type, args) => { const j = await d.send(type, args); assert.ok(j.ok, `${type}: ${j.code} ${j.message}`); return j.result; };
   const ok = async (type, args) => { const j = await be.send(type, args); assert.ok(j.ok, `${type}: ${j.code} ${j.message}`); return j.result; };
   let sid, sess, pool;
 
@@ -199,6 +200,64 @@ async function test(name, fn) {
     await ok("session.delete", { sid, force: true });
     assert.strictEqual(db.read(`sessions/${sid}`), null);
     assert.strictEqual(db.read("ratings/sessions"), null);
+  });
+
+  /* The league code, with the database rules played by a gate: a device is filed under members/ only with the right
+     code, and nothing else is written by a device that is not filed. Each case is a device of its own. */
+  const device = async () => {
+    const d = await Backends.firebase({ databaseURL: "stand-in", sdkBase: pathToFileURL(path.join(__dirname, "fake-firebase")).href + "/" }, () => {}, () => {});
+    d.start();
+    return d;
+  };
+  const rules = (p, v) => (p.startsWith("members/") ? !!v && v.k === "right-code" : db.read("members/anon1/k") === "right-code");
+  const answer = { date: "2026-12-07", pid: "p1", v: "in" }, saved = () => db.read("availability/2026-12-07/p1/v");
+  const fresh = () => { db.gate = null; db.write("members", null, true); db.write("availability/2026-12-07", null); db.gate = rules; };
+  const quietly = async fn => { const log = console.error; console.error = () => {}; try { return await fn(); } finally { console.error = log; } };
+
+  await test("league code: a change from a device that has shown no code, or the wrong one, is refused and asks for the code", async () => {
+    fresh();
+    const none = await device();
+    let j = await none.send("avail.set", answer);
+    assert.deepStrictEqual([j.ok, j.code], [false, "code"]);
+    const wrong = await device();
+    j = await wrong.join("not-the-code");
+    assert.deepStrictEqual([j.ok, j.code, wrong.joined()], [false, "code", false]);
+    j = await wrong.send("avail.set", answer);
+    assert.deepStrictEqual([j.ok, j.code], [false, "code"]);
+    assert.strictEqual(saved(), null);
+    assert.strictEqual(db.read("members"), null);
+  });
+
+  await test("league code: a link's code that did not get through as the page opened is shown again when a change is refused", async () => {
+    fresh();
+    const d = await device();
+    global.__fakeAuth.failAnon = 1;                                           // the connection drops as the page opens
+    const first = await quietly(() => d.join("right-code"));
+    assert.deepStrictEqual([first.ok, d.joined()], [false, false]);
+    await ok2(d, "avail.set", answer);                                        // refused, code shown again, sent again
+    assert.strictEqual(d.joined(), true);
+    assert.strictEqual(saved(), "in");
+    assert.strictEqual(db.read("members/anon1/k"), "right-code");
+  });
+
+  await test("league code: a change sent while the link's code is still on its way waits for it", async () => {
+    fresh();
+    const d = await device();
+    const showing = d.join("right-code");                                     // not waited for, as when the page opens
+    await ok2(d, "avail.set", answer);
+    assert.strictEqual(saved(), "in");
+    assert.ok((await showing).ok);
+  });
+
+  await test("league code: a member's change that is refused all the same is not sent twice", async () => {
+    fresh();
+    const d = await device();
+    assert.ok((await d.join("right-code")).ok);
+    let writes = 0;
+    db.gate = p => { if (!p.startsWith("members/")) writes++; return false; };  // the code was changed in the rules since
+    const j = await d.send("avail.set", answer);
+    assert.deepStrictEqual([j.ok, j.code, writes], [false, "code", 1]);
+    db.gate = null;
   });
 
   console.log(`${passed} passed`);

@@ -75,7 +75,7 @@ const Backends = (() => {
     const base = cfg.sdkBase || "https://www.gstatic.com/firebasejs/10.12.2/";      // sdkBase: the tests swap in a stand-in database
     const [{ initializeApp }, db, au] = await Promise.all([import(base + "firebase-app.js"), import(base + "firebase-database.js"), import(base + "firebase-auth.js")]);
     const fbApp = initializeApp(cfg), database = db.getDatabase(fbApp), auth = au.getAuth(fbApp);
-    let state = Ladder.emptyState(), admins = {}, user = null, loaded = false, connected = true, member = false;
+    let state = Ladder.emptyState(), admins = {}, user = null, loaded = false, connected = true, member = false, lastCode = "", joining = null;
     const OFFLINE = { ok: false, code: "offline", message: "No connection, so that has not been saved. Try again when the connection is back." };
     const SLOW = { ok: false, code: "offline", message: "No reply from the database yet. Check the connection, then check the score before entering it again." };
     const timed = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(Object.assign({}, SLOW)), ms))]);
@@ -183,28 +183,43 @@ const Backends = (() => {
     const PARTS = ["league", "players", "seq", "sessions", "ratings", "version", "admins", "availability"];
     const codeNeeded = { ok: false, code: "code", message: "That needs the league code. Open the link from the league message, or enter the code." };
 
+    /* Show the league code to the database. It files this device as a member, which the rules ask for before a change
+       is accepted. The device signs in without a name or password to get an id of its own to be filed under. */
+    async function showCode(code) {
+      try {
+        const cred = auth.currentUser ? null : await au.signInAnonymously(auth);
+        const uid = (cred ? cred.user : auth.currentUser).uid;
+        await db.set(db.ref(database, "members/" + uid), { k: code, at: Date.now() });
+        member = true;
+        return { ok: true };
+      } catch (e) {
+        const text = String((e && (e.code || e.message)) || e);
+        if (/permission/i.test(text)) return { ok: false, code: "code", message: "That is not the league code. Check it with the organiser." };
+        if (/operation-not-allowed|admin-restricted/i.test(text)) return { ok: false, code: "nocode", message: "League codes are not switched on for this site yet." };
+        return failure(e);
+      }
+    }
+    /* The code in a player's link is shown once, as the page opens. On a weak connection that can fail, or still be on
+       its way when the first change is sent. So when a change is refused and this device is not yet filed as a member,
+       wait for a showing that is under way, or show the last code again, before the player is asked for one. */
+    async function rejoin() {
+      if (joining) await timed(joining, 12000);
+      if (member) return true;
+      return !!lastCode && !!(await timed(showCode(lastCode), 12000)).ok;
+    }
+
     return {
       kind: "firebase", orgMode: open ? "open" : "account", isOrg,
       hasOrganiser: () => Object.keys(admins).length > 0,
       signedInNotOrganiser: () => !!user && !user.isAnonymous && !admins[user.uid],
       joined: () => member,
-      /* Show the league code to the database. It files this device as a member, which the rules ask for before a change
-         is accepted. The device signs in without a name or password to get an id of its own to be filed under. */
       async join(code) {
         code = String(code || "").trim();
         if (!code) return { ok: false, code: "code", message: "Enter the league code." };
-        try {
-          const cred = auth.currentUser ? null : await au.signInAnonymously(auth);
-          const uid = (cred ? cred.user : auth.currentUser).uid;
-          await db.set(db.ref(database, "members/" + uid), { k: code, at: Date.now() });
-          member = true;
-          return { ok: true };
-        } catch (e) {
-          const text = String((e && (e.code || e.message)) || e);
-          if (/permission/i.test(text)) return { ok: false, code: "code", message: "That is not the league code. Check it with the organiser." };
-          if (/operation-not-allowed|admin-restricted/i.test(text)) return { ok: false, code: "nocode", message: "League codes are not switched on for this site yet." };
-          return failure(e);
-        }
+        lastCode = code;
+        const run = showCode(code);
+        joining = run;
+        try { return await run; } finally { if (joining === run) joining = null; }
       },
       async copies() {
         try {
@@ -243,8 +258,14 @@ const Backends = (() => {
       send(type, args) {
         const heavy = type === "session.close" || type === "session.reopen" || !!(args && args.history) || (type === "league.update" && !!args && "rating" in args);
         if (!connected) return Promise.resolve(Object.assign({}, OFFLINE));
-        /* with no organiser login, a refusal from the database means this device has not shown it the league code */
-        return timed(this.sendNow(type, args), heavy ? 90000 : 12000).then(j => (j && j.refused && open ? Object.assign({}, codeNeeded) : j));
+        const was = member, go = () => timed(this.sendNow(type, args), heavy ? 90000 : 12000);
+        /* with no organiser login, a refusal from the database means this device has not shown it the league code:
+           a refused change wrote nothing, so once the code is in, it is sent again */
+        return go().then(async j => {
+          if (!(j && j.refused && open)) return j;
+          if (!was && await rejoin()) { j = await go(); if (!(j && j.refused)) return j; }
+          return Object.assign({}, codeNeeded);
+        });
       },
       async sendNow(type, args) {
         if (type === "avail.set") {      // a player's own in or out: one small write of its own, whatever else is going on
