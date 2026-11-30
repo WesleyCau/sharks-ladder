@@ -28,7 +28,11 @@ async function send(type, args = {}) {
   if (!app.be) return { ok: false, code: "offline", message: "Still loading. Try again in a moment." };
   return app.be.send(type, args);
 }
-const isOrg = () => !!app.be && app.be.isOrg();
+/* On the hosted site with no organiser account, the Organiser tab asks for a password: the league code, checked by
+   the database. Once right, this device stays unlocked until Lock is tapped. It keeps people from wandering in; it
+   does not keep out someone who knows the league code. */
+const codeGate = () => !!app.be && app.be.kind === "firebase" && app.be.orgMode === "open";
+const isOrg = () => !!app.be && app.be.isOrg() && (!codeGate() || !!app.orgOpen || keep.get(ORG_KEY) === "1");
 function accept(j) { app.st = j.state; app.urls = j.urls || []; app.short = shortNames(j.state.players); render(); }
 /* "Sam Carter" -> "Sam C". Two players who would collide get more of the surname: "Alex Gi", "Alex Gr". */
 function shortNames(players) {
@@ -47,7 +51,7 @@ function shortNames(players) {
 }
 function setOnline(on) { if (app.online !== on) { app.online = on; render(); } }
 /* ---------- the league code and "who am I", remembered on this device ---------- */
-const CODE_KEY = "sharks-code", ME_KEY = "sharks-me";
+const CODE_KEY = "sharks-code", ORG_KEY = "sharks-org", ME_KEY = "sharks-me";
 const keep = {
   get: k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
   set: (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* private window: it lasts until the page closes */ } },
@@ -998,8 +1002,8 @@ function chartTip(e) {
 function viewOrg(sub, arg) {
   if (!isOrg()) return orgGate();
   const tabs = [["", "Session"], ["players", "Players"], ["history", "History"], ["settings", "Settings"]];
-  const head = `<div class="row spread"><h1>Organiser</h1>${app.be.orgMode === "open" ? "" : `<button class="btn small" data-act="lock">${app.be.orgMode === "pin" ? "Lock" : "Sign out"}</button>`}</div>
-    ${app.be.orgMode === "open" && app.be.kind !== "local" ? '<p class="note"><b>No login for now.</b> Anyone with the link can use the organiser tools on this page. An organiser login can be added later.</p>' : ""}
+  const head = `<div class="row spread"><h1>Organiser</h1>${app.be.orgMode === "open" && !codeGate() ? "" : `<button class="btn small" data-act="lock">${app.be.orgMode === "account" ? "Sign out" : "Lock"}</button>`}</div>
+    ${app.be.orgMode === "open" && app.be.kind === "server" ? '<p class="note"><b>No login for now.</b> Anyone with the link can use the organiser tools on this page. An organiser login can be added later.</p>' : ""}
     <div class="tabs">${tabs.map(([k, l]) => `<a class="btn small ${(sub || "") === k ? "primary" : ""}" href="#/org${k ? "/" + k : ""}">${l}</a>`).join("")}</div>`;
   const body = sub === "players" ? orgPlayers() : sub === "history" ? orgHistory(arg) : sub === "settings" ? orgSettings() : orgSession();
   return head + body;
@@ -1007,6 +1011,14 @@ function viewOrg(sub, arg) {
 
 function orgGate() {
   const be = app.be;
+  if (codeGate()) {
+    return `<div class="head"><h1>Organiser</h1><p class="muted">Enter the organiser password to manage players, pools and sessions. This device will remember it until you tap Lock.</p></div>
+      <form class="card" data-form="orgcode" style="max-width:420px">
+        <label class="field">Password<input id="opass" type="password" autocomplete="off" autocapitalize="none" value="${esc(app.form.opass || "")}"></label>
+        ${errLine("pin")}
+        <button class="btn primary" type="submit">Unlock</button>
+      </form>`;
+  }
   if (be.orgMode === "pin") {
     return `<div class="head"><h1>Organiser</h1><p class="muted">Enter the organiser PIN to manage players, pools and sessions.</p></div>
       <form class="card" data-form="pin" style="max-width:420px">
@@ -1263,7 +1275,7 @@ function orgSettings() {
     ${seasonCard()}
     <div class="card"><h2>Connecting</h2>
       ${app.be.kind === "firebase" ? `<p>Everyone opens <b>${esc(location.origin + location.pathname)}</b>. Scores sync live between all phones and tablets.</p>
-          ${app.be.orgMode === "open" ? '<p class="muted">Organiser login is switched off, so save a copy below before each session. The login can be switched back on later.</p>' : ""}`
+          ${app.be.orgMode === "open" ? '<p class="muted">The Organiser tab asks for a password, which is the league code. Anyone who knows the code can get in, so save a copy below before each session.</p>' : ""}`
         : app.be.kind === "server" ? `<p>${app.urls.length ? `Phones and tablets on the same Wi-Fi or hotspot open <b>${esc(app.urls[0])}</b>.` : "This computer has no network address right now. Connect it to Wi-Fi or a phone hotspot so other devices can join."}</p>
           <p class="muted">${app.be.orgMode === "open" ? 'The organiser PIN is switched off. To require it again, set "open" to false in data/config.json on the computer running the league.' : "The organiser PIN is stored in the file data/config.json on the computer running the league."}</p>`
         : `<p>Single-device mode. Everything is saved in this browser only, so other phones cannot see it. Add the Firebase details to config.js to share it live.</p>`}
@@ -1579,7 +1591,7 @@ const A = {
     if (j.ok) toast("Backup restored");
     render();
   },
-  lock: async () => { await app.be.signOut(); app.form.password = ""; render(); },
+  lock: async () => { if (codeGate()) { app.orgOpen = false; keep.set(ORG_KEY, ""); } else await app.be.signOut(); app.form.password = ""; render(); },
   export: () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(app.st)], { type: "application/json" }));
@@ -1663,6 +1675,17 @@ const FORMS = {
     return act("season", "season.set", { dates }, "Nights added");
   },
   seasonclose: () => act("season", "season.set", { days: app.form.sdays ?? season().days, time: app.form.stime ?? season().time }, "Saved"),
+  /* the organiser password is the league code: tried as typed, then in capitals, since codes are given out in capitals */
+  orgcode: () => once("orgcode", async () => {
+    const typed = (app.form.opass || "").trim();
+    let code = typed, j = await app.be.orgCode(typed);
+    if (!j.ok && j.code === "code" && typed && typed !== typed.toUpperCase()) { const up = await app.be.orgCode(typed.toUpperCase()); if (up.ok) { j = up; code = typed.toUpperCase(); } }
+    if (j.ok || j.code === "nocode") {      // nocode: this site has no league code, so there is no password to ask for
+      app.orgOpen = true; keep.set(ORG_KEY, "1"); app.form.opass = ""; app.err.pin = "";
+      if (j.ok) { keep.set(CODE_KEY, code); leagueCode(); app.needCode = false; }
+    } else app.err.pin = j.message;
+    render();
+  }),
   pin: async () => {
     const j = await app.be.signIn({ pin: (app.form.pin || "").trim() });
     app.err.pin = j.ok ? "" : j.message;

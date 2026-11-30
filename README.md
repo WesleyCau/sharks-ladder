@@ -36,7 +36,7 @@ The site in `docs/` picks the mode itself: Firebase if `docs/config.js` has the 
 4. **Project settings > Your apps > Web app (`</>`)**, register it, and copy the `firebaseConfig` values into `docs/config.js`. Commit and push.
 5. Open the site, go to **Organiser > Settings > Load a league file**, and load the league (for Season 7: the `data/league.json` written by `python -m ladder.importer`).
 
-**Organiser login is switched off for now.** `openOrganiser: true` in `docs/config.js` plus the open rules in `database.rules.json` mean anyone with the link can use the organiser tools, so save a copy (Organiser > Settings) before each session.
+**The Organiser tab asks for a password, which is the league code.** `openOrganiser: true` in `docs/config.js` means there is no organiser account: the page asks for the league code once per device (Lock forgets it) and the database checks it. It keeps people from wandering into the organiser tools, but anyone who knows the code can get in, and the database rules treat every device with the code alike, so save a copy (Organiser > Settings) before each session.
 
 To switch the login on: enable **Authentication > Email/Password** in Firebase, set `openOrganiser: false`, publish `database.rules.login.json` in the Rules tab, and create the organiser account on the Organiser tab (the first account created becomes the organiser). With those rules anyone can read the league and enter scores during a live session, and only the organiser account can change players, pools, sessions or finished scores. The Firebase config values are not secret; the database rules are what protect the data.
 

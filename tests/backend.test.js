@@ -260,6 +260,27 @@ async function test(name, fn) {
     db.gate = null;
   });
 
+  await test("organiser password: it is the league code, checked by the database, and a wrong guess is not kept", async () => {
+    fresh();
+    const d = await device();
+    let j = await d.orgCode("  ");
+    assert.deepStrictEqual([j.ok, j.code], [false, "code"]);
+    j = await d.orgCode("not-the-code");
+    assert.deepStrictEqual([j.ok, j.code, j.message, d.joined()], [false, "code", "That is not the password.", false]);
+    j = await d.send("avail.set", answer);                                    // the wrong guess is not shown again as this device's code
+    assert.deepStrictEqual([j.ok, j.code, db.read("members")], [false, "code", null]);
+    j = await d.orgCode("right-code");
+    assert.deepStrictEqual([j.ok, d.joined(), db.read("members/anon1/k")], [true, true, "right-code"]);
+    j = await d.orgCode("not-the-code");                                      // a later wrong guess leaves the device filed
+    assert.deepStrictEqual([j.ok, db.read("members/anon1/k")], [false, "right-code"]);
+    await ok2(d, "avail.set", answer);
+    global.__fakeDb.setConnected(false);
+    j = await d.orgCode("right-code");
+    assert.deepStrictEqual([j.ok, j.code], [false, "offline"]);
+    global.__fakeDb.setConnected(true);
+    db.gate = null;
+  });
+
   console.log(`${passed} passed`);
   process.exit(process.exitCode || 0);
 })();

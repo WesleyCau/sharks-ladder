@@ -213,6 +213,18 @@ const Backends = (() => {
       hasOrganiser: () => Object.keys(admins).length > 0,
       signedInNotOrganiser: () => !!user && !user.isAnonymous && !admins[user.uid],
       joined: () => member,
+      /* The organiser's password is the league code. Only the database knows the code, so it is asked: a code it files
+         this device under is the right one. A wrong guess is not kept as this device's code. */
+      async orgCode(code) {
+        code = String(code || "").trim();
+        if (!code) return { ok: false, code: "code", message: "Enter the password." };
+        if (!connected) return { ok: false, code: "offline", message: "No connection, so the password cannot be checked. Try again when the connection is back." };
+        const j = await timed(showCode(code), 12000);
+        if (j.ok) { lastCode = code; return j; }
+        if (j.code === "code") return { ok: false, code: "code", message: "That is not the password." };
+        if (j.code === "offline") return { ok: false, code: "offline", message: "No reply from the database yet. Check the connection and try again." };
+        return j;
+      },
       async join(code) {
         code = String(code || "").trim();
         if (!code) return { ok: false, code: "code", message: "Enter the league code." };
