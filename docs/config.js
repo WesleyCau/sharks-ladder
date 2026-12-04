@@ -5,7 +5,7 @@ window.LADDER_CONFIG = {
   /* true: the Organiser tab needs no login (anyone with the link can manage the league).
      To bring the login back: set this to false and publish database.rules.login.json in Firebase. */
   openOrganiser: true,
-  /* The front page behind the league name. photo and logo are files in docs/img. champion: last season's winner.
+  /* The front page behind the league name. photo and logo are files in docs/img. champion: the latest finished season's winner.
      winners: a photo with a heading and a caption, shown under the champion. */
   club: {
     kicker: "Southern Sharks Pickleball Club · Seaford Recreation Centre",
@@ -13,7 +13,7 @@ window.LADDER_CONFIG = {
     pitch: "The Ladder League: a competitive pickleball league.",
     photo: { src: "img/players.webp", alt: "Ladder League players lined up on court at the end of a night, paddles in hand", w: 1324, h: 540 },
     logo: { src: "img/ladder-league.png", alt: "Southern Sharks Pickleball Club Ladder League, a competitive pickleball league, Seaford Recreation Centre" },
-    champion: { label: "Season 6 champion", name: "Josh Penny", rating: "4.377", note: "Top of the Season 6 ladder, ahead of Jack Burden (4.357) and Matthew Gioffre (4.166)" },
+    champion: { label: "Season 7 champion", id: "p1", name: "Parth Suri", rating: "4.263", note: "Top of the Season 7 ladder, ahead of Matthew Kwok (4.143) and Mike Doecke (4.054)" },
     winners: { title: "Season 7 winners", src: "img/season7-winners.jpg", w: 1000, h: 1422, caption: "Cath, Parth and Belinda with their Season 7 medals.", alt: "Three Season 7 winners standing on court, each holding up a paddle with a medal hanging from it" },
   },
   firebase: {
