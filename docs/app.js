@@ -230,7 +230,7 @@ function fillBoard() {
 
 /* ---------- the page behind the league name: the club's front page ---------- */
 /* The players' photo and the club's Ladder League logo, last season's champion, then who is winning now.
-   The pictures and the words (headline, kicker, champion) come from club in config.js. */
+   The pictures and the words (headline, kicker, champion, the winners' photo) come from club in config.js. */
 function viewPickleball() {
   const st = app.st, club = (window.LADDER_CONFIG || {}).club || {}, tot = st.ratings.totals || {}, out = st.ratings.games || {};
   const games = id => (tot[id] ? tot[id].w + tot[id].l : 0);
@@ -274,6 +274,12 @@ function viewPickleball() {
       <span class="s-num num">${fmt(rating(top))}</span>
     </a>
     ${ranked.length > 1 ? `<div class="s-pack"><span class="s-lab">The chasing pack</span>${ranked.slice(1, 6).map((id, i) => `<a href="#/player/${id}"><i>${i + 2}</i><b>${esc(nm(id))}</b><span class="num">${fmt(rating(id))}</span></a>`).join("")}</div>` : ""}` : ""}
+
+    ${club.winners ? `<section class="s-block">
+      <h2>${esc(club.winners.title || "Winners")}</h2>
+      <figure class="s-fig"><a href="${esc(club.winners.src)}" target="_blank" rel="noopener" title="Open the photo"><img src="${esc(club.winners.src)}" alt="${esc(club.winners.alt || "")}" width="${club.winners.w || 1000}" height="${club.winners.h || 1422}" loading="lazy"></a>
+        ${club.winners.caption ? `<figcaption>${esc(club.winners.caption)}</figcaption>` : ""}</figure>
+    </section>` : ""}
 
     ${winners.length ? `<section class="s-block">
       <h2>Last ${esc(new Date(last.date + "T00:00").toLocaleDateString(undefined, { weekday: "long" }))}'s winners <small>${esc(day(last.date))}</small></h2>
