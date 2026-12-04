@@ -436,8 +436,9 @@
   };
   /* Trophies. Within each starting level, the two male and the two female players who have gained the most rating
      since their own start. Counted: players still in the league, with a rated game, whose male or female is set.
-     Equal gains share a place, and a shared first leaves no second. Returns { pid: { place, gain, g, level } }. */
-  function awards(st) {
+     Equal gains share a place, and a shared first leaves no second. Returns { pid: { place, gain, g, level } }.
+     places: how far down each group to go (the trophies stop at second, the front page's banners at third). */
+  function awards(st, places = 2) {
     const seeds = toArray(st.league.seeds), groups = {}, out = {};
     for (const p of Object.values(st.players)) {
       const t = (st.ratings.totals || {})[p.id] || {};
@@ -449,7 +450,7 @@
     for (const list of Object.values(groups)) {
       list.sort((a, b) => b.gain - a.gain || (a.id < b.id ? -1 : 1));
       let place = 0;
-      list.forEach((x, i) => { if (!i || x.gain < list[i - 1].gain) place = i + 1; if (place <= 2) out[x.id] = { place, gain: x.gain, g: x.g, level: x.level }; });
+      list.forEach((x, i) => { if (!i || x.gain < list[i - 1].gain) place = i + 1; if (place <= places) out[x.id] = { place, gain: x.gain, g: x.g, level: x.level }; });
     }
     return out;
   }

@@ -6,8 +6,12 @@ window.LADDER_CONFIG = {
      To bring the login back: set this to false and publish database.rules.login.json in Firebase. */
   openOrganiser: true,
   /* The front page behind the league name. photo and logo are files in docs/img. champion: the latest finished season's winner.
-     winners: a photo with a heading and a caption, shown under the champion. */
+     winners: a photo with a heading and a caption, shown under the champion.
+     finished: true once the season is over. The winners' photo then takes the headline's place, "Top of the ladder now"
+     goes, and each other bracket (starting level, male or female) gets a champion banner with second and third.
+     Set it back to false when the next season starts. */
   club: {
+    finished: true,
     kicker: "Southern Sharks Pickleball Club · Seaford Recreation Centre",
     headline: ["Climb.", "Defend.", "Repeat."],
     pitch: "The Ladder League: a competitive pickleball league.",

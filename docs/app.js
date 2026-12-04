@@ -248,6 +248,20 @@ function viewPickleball() {
   const winners = last ? last.pools.map(p => ({ p, r: poolTable(last, p)[0] })).filter(x => x.r && x.r.w + x.r.l > 0) : [];
   const champ = club.champion, same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
   const champId = champ && (st.players[champ.id] ? champ.id : Object.keys(st.players).find(id => same(nm(id), champ.name)));
+  /* A finished season (club.finished): the winners' photo takes the headline's place, "top of the ladder now" goes,
+     and every bracket other than the champion's own (starting level, male or female) gets a smaller banner: first, second, third. */
+  const done = !!club.finished, win = club.winners;
+  const fig = win ? `<figure class="s-fig"><a href="${esc(win.src)}" target="_blank" rel="noopener" title="Open the photo"><img src="${esc(win.src)}" alt="${esc(win.alt || "")}" width="${win.w || 1000}" height="${win.h || 1422}"></a>
+        ${win.caption ? `<figcaption>${esc(win.caption)}</figcaption>` : ""}</figure>` : "";
+  const aw = done ? Ladder.awards(st, 3) : {}, mine = champId && aw[champId] && aw[champId].place === 1 ? aw[champId].level + aw[champId].g : "", brs = {};
+  for (const id of Object.keys(aw)) (brs[aw[id].level + aw[id].g] = brs[aw[id].level + aw[id].g] || []).push(id);
+  const who = id => `<a href="#/player/${id}">${esc(nm(id))}</a>`, nth = ["", "1st", "2nd", "3rd"];
+  const brackets = Object.keys(brs).filter(k => k !== mine).sort((a, b) => parseInt(b, 10) - parseInt(a, 10) || (a.slice(-1) === "m" ? -1 : 1)).map(k => {
+    const ids = brs[k].sort((a, b) => aw[a].place - aw[b].place || nm(a).localeCompare(nm(b))), rest = ids.filter(id => aw[id].place > 1);
+    return `<div class="s-br"><span class="s-lab">${(aw[ids[0]].level / 1000).toFixed(1)} ${aw[ids[0]].g === "f" ? "female" : "male"} champion</span>
+      ${ids.filter(id => aw[id].place === 1).map(id => `<div class="s-brtop">${who(id)}<span class="num">${fmt(rating(id))}</span></div>`).join("")}
+      ${rest.length ? `<ol>${rest.map(id => `<li><i>${nth[aw[id].place]}</i>${who(id)}<span class="num">${fmt(rating(id))}</span></li>`).join("")}</ol>` : ""}</div>`;
+  }).join("");
   const go = `<div class="row s-go"><a class="btn primary" href="#/">Tonight's draw</a><a class="btn ghost" href="#/standings">The ladder</a></div>`;
   return `
   <div class="sell">
@@ -257,8 +271,8 @@ function viewPickleball() {
         ${club.logo ? `<img class="s-logo" src="${esc(club.logo.src)}" alt="${esc(club.logo.alt || "")}">` : ""}
         <div class="s-words">
           <span class="s-kick">${esc(club.kicker || st.league.name)}</span>
-          <h1>${head}</h1>
-          <p class="s-lede">${esc(club.pitch || "A competitive pickleball league.")}${ranked.length ? ` <b>${ranked.length} players. ${played.length} games so far. One ladder.</b>` : ""}</p>
+          ${done ? (win ? `<h1 class="s-title">${esc(win.title || "Winners")}</h1>${fig}` : "") : `<h1>${head}</h1>`}
+          <p class="s-lede">${esc(club.pitch || "A competitive pickleball league.")}${ranked.length ? ` <b>${ranked.length} players. ${played.length} games ${done ? "this season" : "so far"}. One ladder.</b>` : ""}</p>
           ${go}
         </div>
       </div>
@@ -267,7 +281,8 @@ function viewPickleball() {
     ${champ ? `<a class="s-champ gold" ${champId ? `href="#/player/${champId}"` : ""}>
       <span class="s-lab">${esc(champ.label || "Reigning champion")}</span><b class="s-name">${esc(champ.name)}</b>${champ.note ? `<span class="s-sub">${esc(champ.note)}</span>` : ""}
       ${champ.rating ? `<span class="s-num num">${esc(champ.rating)}</span>` : ""}</a>` : ""}
-    ${top ? `<a class="s-champ" href="#/player/${top}">
+    ${brackets ? `<div class="s-brs">${brackets}</div>` : ""}
+    ${top && !done ? `<a class="s-champ" href="#/player/${top}">
       <span class="s-lab">Top of the ladder now</span>
       <b class="s-name">${esc(nm(top))}</b>
       <span class="s-sub">${tot[top].w} wins from ${games(top)} games${rating(top) !== seed(top) ? ` · ${sgn(rating(top) - seed(top))} since the season started` : ""}</span>
@@ -275,11 +290,7 @@ function viewPickleball() {
     </a>
     ${ranked.length > 1 ? `<div class="s-pack"><span class="s-lab">The chasing pack</span>${ranked.slice(1, 6).map((id, i) => `<a href="#/player/${id}"><i>${i + 2}</i><b>${esc(nm(id))}</b><span class="num">${fmt(rating(id))}</span></a>`).join("")}</div>` : ""}` : ""}
 
-    ${club.winners ? `<section class="s-block">
-      <h2>${esc(club.winners.title || "Winners")}</h2>
-      <figure class="s-fig"><a href="${esc(club.winners.src)}" target="_blank" rel="noopener" title="Open the photo"><img src="${esc(club.winners.src)}" alt="${esc(club.winners.alt || "")}" width="${club.winners.w || 1000}" height="${club.winners.h || 1422}" loading="lazy"></a>
-        ${club.winners.caption ? `<figcaption>${esc(club.winners.caption)}</figcaption>` : ""}</figure>
-    </section>` : ""}
+    ${win && !done ? `<section class="s-block"><h2>${esc(win.title || "Winners")}</h2>${fig}</section>` : ""}
 
     ${winners.length ? `<section class="s-block">
       <h2>Last ${esc(new Date(last.date + "T00:00").toLocaleDateString(undefined, { weekday: "long" }))}'s winners <small>${esc(day(last.date))}</small></h2>
@@ -287,7 +298,7 @@ function viewPickleball() {
     </section>` : ""}
 
     ${played.length ? `<section class="s-block">
-      <h2>The season so far</h2>
+      <h2>${done ? "The season in numbers" : "The season so far"}</h2>
       <div class="s-stats">
         <div><b class="num">${played.length}</b><span>games played over ${closed.length} night${closed.length > 1 ? "s" : ""}</span></div>
         <div><b class="num">${close}</b><span>decided by two points or fewer</span></div>

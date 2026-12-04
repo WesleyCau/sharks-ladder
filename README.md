@@ -81,3 +81,5 @@ The Python tests that replay Season 7 need the league CSVs, which are not in thi
 ## Trophies
 
 On Standings and on a player's own page, a trophy marks the two male and the two female players from each starting level who have gained the most rating since their own start (gold first, silver second). Counted: players still in the league, with at least one rated game, whose M or F is set on Organiser > Players. Equal gains share a place. The trophies move when a session is finished.
+
+When the season is over, set `finished: true` under `club` in `docs/config.js`. The front page then leads with the winners' photo in place of the headline, drops "Top of the ladder now", and gives each bracket other than the champion's own (starting level, male or female) a smaller champion banner with second and third. Set it back to `false` when the next season starts.

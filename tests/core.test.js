@@ -482,6 +482,8 @@ test("trophies: top two male and top two female per starting level, by rating ga
   assert.deepStrictEqual([none, idle, gone].map(place), [0, 0, 0]);           // not set, no rated game, dropped out
   assert.deepStrictEqual([t1, t2, t3].map(place), [1, 1, 0]);                 // a shared first leaves no second
   assert.deepStrictEqual([u1, u2, u3].map(place), [1, 2, 2]);                 // a shared second
+  const aw3 = L.awards(st, 3), place3 = id => (aw3[id] ? aw3[id].place : 0);    // the front page goes down to third
+  assert.deepStrictEqual([b, a, c, t1, t2, t3].map(place3), [1, 2, 3, 1, 1, 3]);
   throwsCode(() => L.apply(st, "player.update", { id: a, g: "x" }, true), "invalid");
   assert.strictEqual(L.apply(st, "players.gender", { set: { [a]: "m", [c]: "f", [none]: "f", [d]: "" } }, true).changed, 3);   // many at once; c was f already
   assert.deepStrictEqual([st.players[a].g, st.players[none].g, "g" in st.players[d]], ["m", "f", false]);
