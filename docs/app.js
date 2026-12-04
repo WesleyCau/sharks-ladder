@@ -505,20 +505,30 @@ function viewIn() {
     ${nights.length > 1 && !allIn ? `<button class="btn" data-act="availall">I am in for every night left</button>` : ""}
     <p class="muted">You can change an answer any time before a night closes.</p></div>`;
 }
-/* Organiser, setting up a session: everyone to tick. On a league night the list is grouped by what each player
-   answered: In (ticked), No answer, Out (a dashed box with a cross). A tap changes the list and the player's answer. */
+/* Organiser, setting up a session: one row per player in two halves. Tapping the name half puts the player on
+   tonight's list (green); tapping Out takes them off (red). On a league night that is also saved as their answer, and
+   the list is grouped by what each player had answered when this page was opened, those with no answer first. A row
+   stays where it is while the organiser works down the list: it changes colour, it does not jump to another group. */
 function attendList(s, list, inSet) {
   const night = availOn() && season().dates.includes(s.date), said = night ? app.st.availability[s.date] || {} : {};
-  const ans = p => (said[p.id] ? said[p.id].v : null);
-  const chip = p => {
-    const v = ans(p), on = inSet.has(p.id), odd = (v === "in" && !on) || (v === "out" && on);
-    return `<button class="chip${v === "out" ? " out" : ""}${odd ? " differs" : ""}" data-act="attend" data-sid="${s.id}" data-pid="${p.id}" aria-pressed="${on}"><i>${v === "out" && !on ? "✕" : "✓"}</i><span>${esc(p.name)}${odd ? `<small>${v === "out" ? "said out, on the list" : "said in, not on the list"}</small>` : ""}</span></button>`;
+  const ans = p => (said[p.id] ? said[p.id].v : "");
+  const row = p => {
+    const v = ans(p), on = inSet.has(p.id), out = !on && (!night || v === "out"), odd = (v === "in" && !on) || (v === "out" && on);
+    return `<div class="att${on ? " in" : out ? " out" : ""}${odd ? " differs" : ""}" role="group" aria-label="${esc(p.name)}">
+      <button class="ain" data-act="attend" data-sid="${s.id}" data-pid="${p.id}" data-on="1" ${on ? 'data-lit="1"' : ""} aria-pressed="${on}"><i aria-hidden="true">✓</i><span>${esc(p.name)}${odd ? `<small>${v === "out" ? "said out, on the list" : "said in, not on the list"}</small>` : ""}</span></button>
+      <button class="aout" data-act="attend" data-sid="${s.id}" data-pid="${p.id}" data-off="1" ${out ? 'data-lit="1"' : ""} aria-pressed="${out}" aria-label="${esc(p.name)}: out"><i aria-hidden="true">✕</i>Out</button></div>`;
   };
   if (!list.length) return '<p class="muted">No player matches.</p>';
-  if (!night) return `<div class="chips">${list.map(chip).join("")}</div>`;
-  const group = (v, title, cls, note) => { const rows = list.filter(p => ans(p) === v); return rows.length ? `<h3 class="attgroup ${cls}">${title} <span class="num">(${rows.length})</span>${note ? `<small>${note}</small>` : ""}</h3><div class="chips">${rows.map(chip).join("")}</div>` : ""; };
-  return `<p class="muted">Grouped by what each player answered. A tick means on tonight's list. Tapping a player changes the list and their answer on the Availability page.</p>
-    ${group("in", "In", "", "")}${group(null, "No answer", "", "")}${group("out", "Out", "out", "not playing")}`;
+  if (!night) return `<p class="muted">Tap a name to put the player on the list, or Out to take them off.</p><div class="atts">${list.map(row).join("")}</div>`;
+  if (!app.att || app.att.sid !== s.id) app.att = { sid: s.id, was: {} };
+  const was = app.att.was;
+  for (const p of Object.values(app.st.players)) if (!(p.id in was)) was[p.id] = ans(p);
+  const group = (v, title, cls) => {
+    const rows = list.filter(p => was[p.id] === v), left = rows.filter(p => !inSet.has(p.id) && ans(p) !== "out").length;
+    return rows.length ? `<h3 class="attgroup ${cls}">${title} <span class="num">(${rows.length})</span>${v ? "" : `<small>${left ? left + " still to mark" : "all marked"}</small>`}</h3><div class="atts">${rows.map(row).join("")}</div>` : "";
+  };
+  return `<p class="muted">Tap a name to put the player on tonight's list, or Out for not playing. That is saved as their answer on the Availability page too. Names stay where they are while you work down the list.</p>
+    ${group("", "No answer", "")}${group("in", "Said in", "")}${group("out", "Said out", "out")}`;
 }
 /* Organiser, setting up a session: what players have said for that night, next to who is on the list. */
 function availLine(s) {
@@ -1627,7 +1637,12 @@ const A = {
   },
   ask: d => { app.confirm = d.key; render(); },
   cancel: () => { app.confirm = null; app.sel = null; app.edit = null; app.importDoc = null; app.dialog = null; render(); },
-  attend: d => { if (d.off) app.sel = null; const s = sessById(d.sid); return act("attend", "session.attend", { sid: d.sid, pid: d.pid, on: d.off ? false : !(s && s.attending.includes(d.pid)) }); },
+  attend: d => {
+    if (d.lit) return;      // that half of the row is lit already: nothing to change
+    if (d.off) app.sel = null;
+    const s = sessById(d.sid);
+    return act("attend", "session.attend", { sid: d.sid, pid: d.pid, on: d.off ? false : d.on ? true : !(s && s.attending.includes(d.pid)) });
+  },
   attendAll: d => { app.sel = null; return act("attend", "session.attendAll", d.last ? { sid: d.sid, last: true } : { sid: d.sid, on: !!d.on }, d.last ? "Same players as last week" : ""); },
   assign: d => { app.sel = null; app.confirm = null; return act("pools", "session.assign", d.pools ? { sid: d.sid, pools: +d.pools } : { sid: d.sid }); },
   pick: d => { app.sel = app.sel === d.pid ? null : d.pid; app.swap = false; render(); },
@@ -1867,6 +1882,6 @@ window.addEventListener("popstate", () => {
   if (app.flow || app.dialog) { app.flow = null; app.dialog = null; render(); }      // Back pressed with a screen open: close it
   afterOverlay.splice(0).forEach(fn => fn());
 });
-window.addEventListener("hashchange", () => { app.jump = null; app.showSkip = false; app.dangerOpen = false; app.flow = null; app.err = {}; app.dialog = null; app.confirm = null; app.sel = null; app.edit = null; toTop(); render(); });
+window.addEventListener("hashchange", () => { app.jump = null; app.showSkip = false; app.dangerOpen = false; app.flow = null; app.err = {}; app.dialog = null; app.confirm = null; app.sel = null; app.edit = null; app.att = null; toTop(); render(); });
 
 boot();

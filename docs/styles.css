@@ -103,7 +103,7 @@ a.back { color: var(--brand-text); font-weight: 650; text-decoration: none; disp
 .btn.huge { min-height: 80px; font-size: 25px; border-radius: 18px; width: 100%; line-height: 1.15; }
 .btn.huge.quiet { font-weight: 650; color: var(--ink-2); }
 .btn[disabled] { opacity: .45; cursor: default; }
-.btn:focus-visible, .tile:focus-visible, .chip:focus-visible, .pick:focus-visible, .key:focus-visible, .nav a:focus-visible, .pl:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.btn:focus-visible, .tile:focus-visible, .pick:focus-visible, .key:focus-visible, .nav a:focus-visible, .pl:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 input[type=text], input[type=email], input[type=date], input[type=password], input[type=number], input[type=search], select { border: 1px solid var(--line-2); background: var(--surface); border-radius: 12px; padding: 12px 14px; min-height: 52px; min-width: 0; width: 100%; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 650; color: var(--ink-2); flex: 1 1 180px; min-width: 0; }
 .card > label.field, .av > label.field { flex: 0 0 auto; }
@@ -428,21 +428,31 @@ table.wk td { white-space: nowrap; }
 /* a setting with a choice of buttons: words on the left, buttons on the right where there is room, underneath where not */
 .row.spread:has(> .seg) > span:first-child { flex: 1 1 280px; min-width: 0; }
 .tabs .btn.primary { background: var(--chrome); color: var(--on-chrome); border-color: var(--chrome); }
-.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
-.chip { border: 2px solid var(--line-2); background: var(--surface); border-radius: 12px; min-height: 52px; padding: 8px 12px; text-align: left; font-weight: 600; display: flex; align-items: center; gap: 10px; min-width: 0; }
-.chip span { min-width: 0; overflow-wrap: break-word; flex: 1; }
-.chip i { width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--line-2); flex: none; display: grid; place-items: center; font-style: normal; font-size: 15px; font-weight: 800; color: transparent; }
-.chip[aria-pressed="true"] { border-color: var(--brand); background: var(--soft); }
-.chip[aria-pressed="true"] i { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
-/* the organiser's list on a league night: what each player answered. Out is a dashed box with a cross. */
+/* the organiser's list on a league night: headings for what each player had answered */
 .attgroup { margin: 8px 0 -2px; font-size: 13px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); display: flex; align-items: baseline; gap: 8px; }
 .attgroup.out { color: var(--bad); }
 .attgroup small { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 13px; color: var(--muted); }
-.chip.out { border-style: dashed; color: var(--ink-2); }
-.chip.out[aria-pressed="false"] i { border-color: var(--bad); color: var(--bad); }
-.chip small { display: block; font-size: 12px; font-weight: 750; color: var(--warn-text); }
-.chip.differs { border-color: var(--warn-line); background: var(--warn-bg); }
-.chip.differs[aria-pressed="true"] i { background: var(--warn-line); border-color: var(--warn-line); color: #fff; }
+/* Who is playing: one row per player in two halves. The name half lit green is on the list, the Out half lit red is not playing. */
+:root { --good-bg: #d9f1df; --bad-bg: #fbdede; }
+@media (prefers-color-scheme: dark) { :root { --good-bg: #113a20; --bad-bg: #4a1a1c; } }
+.atts { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 4px 8px; }
+.att { display: grid; grid-template-columns: minmax(0, 1fr) 78px; border: 2px solid var(--line-2); border-radius: 10px; overflow: hidden; background: var(--surface); min-height: 42px; }
+.att button { border: 0; background: none; display: flex; align-items: center; gap: 8px; padding: 3px 10px; min-width: 0; text-align: left; font-weight: 650; }
+.att button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+.att .aout { border-left: 2px solid var(--line-2); justify-content: center; gap: 5px; font-size: 14px; color: var(--ink-2); }
+.att i { font-style: normal; font-weight: 800; flex: none; width: 1em; text-align: center; color: var(--line-2); }
+.att span { min-width: 0; overflow-wrap: break-word; line-height: 1.15; }
+.att small { display: block; font-size: 12px; font-weight: 750; color: var(--warn-text); }
+.att.in { border-color: var(--good); }
+.att.in .ain { background: var(--good-bg); }
+.att.in .ain i { color: var(--good); }
+.att.in .aout { border-left-color: var(--good); }
+.att.out { border-color: var(--bad); }
+.att.out .ain { color: var(--ink-2); text-decoration: line-through; text-decoration-color: var(--bad); }
+.att.out .aout { background: var(--bad-bg); border-left-color: var(--bad); color: var(--bad); }
+.att.out .aout i { color: var(--bad); }
+.att.out .ain i { visibility: hidden; }
+.att.differs { border-color: var(--warn-line); }
 .pools.dz { align-items: stretch; }      /* setup: each pool's drop zone runs the full height of its row */
 .pools { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; }
 .pool { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }

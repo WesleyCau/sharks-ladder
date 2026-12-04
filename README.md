@@ -42,7 +42,7 @@ To switch the login on: enable **Authentication > Email/Password** in Firebase, 
 
 ## Availability and the league code
 
-Players say in or out for each league night on the **Availability** page (hosted site and single-device mode; not on the laptop version). The organiser sets the season's nights and when answers close under Organiser, Settings. A new session starts with the players who said in, and the setup screen shows any difference between the list and the answers.
+Players say in or out for each league night on the **Availability** page (hosted site and single-device mode; not on the laptop version). The organiser sets the season's nights and when answers close under Organiser, Settings. A new session starts with the players who said in, and the setup screen shows any difference between the list and the answers. The organiser's "Who is playing" list has one row per player in two halves: tap the name for playing (green) or Out for not playing (red). On a league night that is saved as the player's answer too, and the list is grouped by answer with the players who have not answered first; a row stays in place while the organiser works down the list.
 
 Each time a session is finished, the hosted site saves the whole league in the database (`copies/`), listed under Organiser, Settings, so any week can be rolled back. A restore does not touch players' answers.
 
