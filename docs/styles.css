@@ -710,3 +710,5 @@ details.sub > summary, div.sub { display: grid; grid-template-columns: minmax(0,
 .sub.flash { animation: flashrow 2.2s ease-out; }
 .wl { display: inline-block; position: relative; overflow: hidden; width: 44px; height: 6px; border-radius: 3px; background: var(--line-2); }
 .wl::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--good); }
+/* Organiser, Players: "Dropped out" and "Restore" take the same width, so the buttons before them line up down the list. */
+.res [data-act="active"] { min-width: 8.2em; }
