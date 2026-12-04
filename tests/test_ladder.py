@@ -328,6 +328,12 @@ class StoreTest(unittest.TestCase):
         self.assertFalse(any(out in g["t1"] + g["t2"] for g in sess["games"].values()))
         self.assertIn(sub, sess["pools"][2]["players"])
 
+        st.apply("player.update", dict(id=out, g="f"), org=True)                 # male or female, for the trophies
+        self.assertEqual(st.state["players"][out]["g"], "f")
+        with self.assertRaises(ActionError):
+            st.apply("player.update", dict(id=out, g="x"), org=True)
+        st.apply("player.update", dict(id=out, g=""), org=True)
+        self.assertNotIn("g", st.state["players"][out])
         st.apply("player.update", dict(id=out, active=False), org=True)
         st.apply("session.delete", dict(sid=sid), org=True)
         sid2 = st.apply("session.create", dict(date="2026-11-30"), org=True)["id"]

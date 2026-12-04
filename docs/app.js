@@ -638,6 +638,9 @@ function seedLevel(id) {
   return k;
 }
 const levelName = k => "Level " + (k + 1);
+/* Trophies: see Ladder.awards. Gold for first, silver for second. */
+const awardText = a => `${a.place === 1 ? "1st" : "2nd"} of the ${a.g === "f" ? "female" : "male"} players who started at ${(a.level / 1000).toFixed(1)}, by rating gained (${sgn(a.gain)})`;
+const trophy = (a, label) => `<span class="tro t${a.place}"${label ? ` role="img" aria-label="Trophy: ${label}" title="${label}"` : ' aria-hidden="true"'}><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M7 3h10v5.5a5 5 0 0 1-4 4.9V17h3v4H8v-4h3v-3.6a5 5 0 0 1-4-4.9z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M7 5H4v1.5A3.5 3.5 0 0 0 7.5 10M17 5h3v1.5a3.5 3.5 0 0 1-3.5 3.5"/></svg></span>`;
 /* Every player on one scale: a tick where they were seeded, a dot where they are now. */
 function ratingBoard(last, hist) {
   const ids = Object.keys(app.st.players).sort((a, b) => rating(b) - rating(a) || nm(a).localeCompare(nm(b)));
@@ -652,7 +655,7 @@ function ratingBoard(last, hist) {
   const find = (app.form.rq || "").trim().toLowerCase(), shownIds = find ? ids.filter(id => nm(id).toLowerCase().includes(find)) : ids;
   const poolOf = id => { const p = last && last.pools.find(q => q.players.includes(id)); return p ? p.name : ""; };
   const lastDay = last ? sessLabels()[last.id] : "";
-  const gone = ids.filter(id => !P(id).active).length;
+  const gone = ids.filter(id => !P(id).active).length, aw = Ladder.awards(app.st), anyAw = Object.keys(aw).length > 0;
   return `<p class="muted">All ${ids.length} players after ${games} games${gone ? ` (${ids.length - gone} in the league now, ${gone} dropped out)` : ""}. The tick marks where a player was seeded and the dot is their 4DR now, so the line between them is how far they have moved. Tap a player for their full record.</p>
     <p class="muted small">${app.st.league.rating === "played"
       ? "4DR here uses the club's per-game formula, each game counted in the order it was played: the same method as pickleballranker."
@@ -660,6 +663,7 @@ function ratingBoard(last, hist) {
     <input id="rq" type="search" placeholder="Find a player" value="${esc(app.form.rq || "")}" aria-label="Find a player">
     ${find && !shownIds.length ? '<p class="muted">No player matches.</p>' : ""}
     <div class="card"><div class="blegend">${seeds.map((x, i) => `<span class="lv${Math.min(3, i)}"><i class="psw"></i>${levelName(i)} start (${(x / 1000).toFixed(1)})</span>`).join("")}<span><i class="tk"></i>Seed</span></div>
+    ${anyAw ? `<p class="trokey">${trophy({ place: 1 })}${trophy({ place: 2 })}<span>Trophies: from each starting level, the two male and the two female players who have gained the most since their start. Gold is first, silver is second.</span></p>` : ""}
     <ol class="lboard">
       <li class="lrow head" aria-hidden="true"><span class="l-rk">#</span><span class="l-nm">Player</span><span class="trk ax">${ticks.map(t => `<span style="left:${pos(t)}">${(t / 1000).toFixed(1)}</span>`).join("")}</span><span class="l-rt">4DR</span><span class="l-ch">${last ? esc(lastDay) : "Change"}</span></li>
       ${shownIds.map(id => {
@@ -667,7 +671,7 @@ function ratingBoard(last, hist) {
         const where = !pl.active ? "dropped out" : rec ? `${esc(poolOf(id) || "played")}, ${lastDay}` : last ? (t.w + t.l ? `missed ${lastDay}` : "yet to play") : "yet to play";
         return `<li class="lrow lv${Math.min(3, seedLevel(id))}${pl.active ? "" : " off"} pickable" data-act="player" data-pid="${id}">
           <span class="l-rk">${i + 1}</span>
-          <span class="l-nm"><b><a class="rowlink" href="#/player/${id}">${esc(nm(id))}</a></b><small><i class="psw"></i>${t.w}-${t.l} · ${where}</small></span>
+          <span class="l-nm"><b><a class="rowlink" href="#/player/${id}">${esc(nm(id))}</a>${aw[id] ? trophy(aw[id], awardText(aw[id])) : ""}</b><small><i class="psw"></i>${t.w}-${t.l} · ${where}</small></span>
           <span class="trk">${grid}<i class="cn" style="left:${pos(a)};width:${((b - a) / (hi - lo) * 100).toFixed(2)}%"></i><i class="sd" style="left:${pos(pl.seed)}"></i><i class="dt" style="left:${pos(r)}"></i></span>
           <span class="l-rt">${fmt(r)}</span>
           <span class="l-ch">${ch === null ? "" : `<span class="${ch < 0 ? "dn" : "up"}">${sgn(ch)}</span>`}</span></li>`;
@@ -799,9 +803,10 @@ function viewPlayer(pid) {
         <span class="sb-m">${esc(grp.rows[0].pool.name)} · won ${wins(grp.rows)} of ${grp.rows.length} · points ${sum("sf")}-${sum("sa")}${r ? "" : " · not rated or counted above until the session is finished"}</span></summary>
       ${glist(grp.rows, false)}</details>`;
   };
-  const form = done.slice(-10), missed = closed.length - nights.length;
+  const form = done.slice(-10), missed = closed.length - nights.length, award = Ladder.awards(app.st)[pid];
   return `${back}
     <div class="head"><h1>${esc(p.name)}</h1>
+      ${award ? `<p class="award t${award.place}">${trophy(award)}<b>${awardText(award)}</b></p>` : ""}
       <p class="muted">${p.active ? "" : "Dropped out · "}Ranked ${order.indexOf(pid) + 1} of ${order.length} · started at ${fmt(p.seed)}${cs && cur[pid] != null ? ` · ${cs.status === "live" ? "in" : "last in"} ${esc(cs.pools[cur[pid]].name)}` : ""}</p>
       ${form.length ? `<p class="form" aria-label="Last ${form.length} rated games, oldest first: ${form.map(x => (x.won ? "won" : "lost")).join(", ")}"><span class="f-k">Last ${form.length}</span>${form.map(x => `<i class="${x.won ? "w" : "l"}" aria-hidden="true">${x.won ? "W" : "L"}</i>`).join("")}</p>` : ""}</div>
     <div class="kpis">
@@ -1234,13 +1239,14 @@ function orgPlayers() {
       <div class="row" style="align-items:flex-end"><label class="field">Name<input id="newname" type="text" autocomplete="off" value="${esc(app.form.newname || "")}"></label>
       <label class="field">Starting level${seedOptions("newseed")}</label><button class="btn primary" type="submit">Add player</button></div>${errLine("attend")}</form>
     <div class="card"><h2>Players <span class="muted num">(${all.filter(p => p.active).length} active)</span></h2>${errLine("players")}
+      <p class="muted">M or F is used only for the trophies on Standings: the top two male and top two female players from each starting level. Tap the lit one again to clear it.${all.some(p => p.active && !p.g) ? ` <b>${all.filter(p => p.active && !p.g).length} in the league have none set</b>, so they cannot win one.` : ""}</p>
       <input id="pq" type="search" placeholder="Find a player" value="${esc(app.form.pq || "")}" aria-label="Find a player">
       ${list.length ? "" : '<p class="muted">No player matches.</p>'}
       <div class="results">${list.map(p => {
         const t = app.st.ratings.totals[p.id] || { w: 0, l: 0 };
         if (app.edit === p.id) return `<form class="res" data-form="rename" data-pid="${p.id}" style="grid-template-columns:1fr auto auto"><input id="rename" type="text" value="${esc(app.form.rename ?? p.name)}" aria-label="Name"><button class="btn small primary" type="submit">Save</button><button class="btn small" type="button" data-act="cancel">Cancel</button></form>`;
-        return `<div class="res" style="grid-template-columns:1fr auto"><span class="who"><b>${esc(p.name)}</b> <span class="muted num">${fmt(rating(p.id))} · ${t.w}-${t.l}${p.active ? "" : " · dropped out"}</span></span>
-          <span class="row"><button class="btn small" data-act="edit" data-pid="${p.id}">Rename</button><button class="btn small ${p.active ? "" : "primary"}" data-act="active" data-pid="${p.id}" data-on="${p.active ? "" : "1"}">${p.active ? "Dropped out" : "Restore"}</button></span></div>`;
+        return `<div class="res prow"><span class="who"><b>${esc(p.name)}</b> <span class="muted num">${fmt(rating(p.id))} · ${t.w}-${t.l}${p.active ? "" : " · dropped out"}</span></span>
+          <span class="row"><span class="seg slim" role="group" aria-label="Male or female, ${esc(p.name)}">${[["m", "M", "Male"], ["f", "F", "Female"]].map(([k, l, t]) => `<button type="button" data-act="gender" data-pid="${p.id}" data-g="${k}" aria-pressed="${p.g === k}" title="${t}">${l}</button>`).join("")}</span><button class="btn small" data-act="edit" data-pid="${p.id}">Rename</button><button class="btn small ${p.active ? "" : "primary"}" data-act="active" data-pid="${p.id}" data-on="${p.active ? "" : "1"}">${p.active ? "Dropped out" : "Restore"}</button></span></div>`;
       }).join("")}</div></div>`;
 }
 
@@ -1649,6 +1655,7 @@ const A = {
   skip: d => act("live", "game.skip", { sid: d.sid, gid: d.gid, skip: !!d.skip }),
   edit: d => { app.edit = d.pid; app.form.rename = nm(d.pid); render(); },
   active: d => act("players", "player.update", { id: d.pid, active: !!d.on }),
+  gender: d => act("players", "player.update", { id: d.pid, g: P(d.pid).g === d.g ? "" : d.g }),
 };
 
 async function account(method) {

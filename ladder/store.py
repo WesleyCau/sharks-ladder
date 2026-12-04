@@ -286,6 +286,13 @@ class Store:
                 raise ActionError("locked", "%s has played games, so the starting rating is fixed." % p["name"])
             p["seed"] = self._seed(a["seed"])
             self.recompute()
+        if "g" in a:  # male or female, used only for the trophies; "" clears it
+            if a["g"] and a["g"] not in ("m", "f"):
+                raise ActionError("invalid", "Choose male or female.")
+            if a["g"]:
+                p["g"] = a["g"]
+            else:
+                p.pop("g", None)
 
     # ---- session setup -----------------------------------------------------
     def do_session_create(self, a, org):

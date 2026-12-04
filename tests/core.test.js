@@ -461,6 +461,33 @@ test("availability: a night that has started takes no more answers", () => {
   L.apply(st, "avail.set", { date: "2026-12-04", pid: ids[2], v: "out" }, false);            // back in setup: open again
 });
 
+test("trophies: top two male and top two female per starting level, by rating gained since the start", () => {
+  const st = L.emptyState("Test League");
+  st.league.seeds = [3500, 3000, 2500];
+  const add = (seed, g, gain, games) => {
+    const id = L.apply(st, "player.add", { name: "T" + Object.keys(st.players).length, seed: seed / 1000 }, true).id;
+    if (g) L.apply(st, "player.update", { id, g }, true);
+    st.ratings.current[id] = seed + gain;
+    st.ratings.totals[id] = { w: games == null ? 3 : games, l: 0, pf: 0, pa: 0 };
+    return id;
+  };
+  const a = add(3000, "f", 120), b = add(3000, "f", 300), c = add(3000, "f", -40), d = add(3000, "m", 10), e = add(3500, "f", 5);
+  const none = add(3000, "", 900), idle = add(3000, "m", 0, 0), gone = add(3000, "m", 800);
+  const t1 = add(2500, "m", 200), t2 = add(2500, "m", 200), t3 = add(2500, "m", 150), u1 = add(2500, "f", 50), u2 = add(2500, "f", 20), u3 = add(2500, "f", 20);
+  L.apply(st, "player.update", { id: gone, active: false }, true);
+  const aw = L.awards(st), place = id => (aw[id] ? aw[id].place : 0);
+  assert.deepStrictEqual([b, a, c].map(place), [1, 2, 0]);                    // ranked by gain inside the level
+  assert.deepStrictEqual([aw[b].gain, aw[b].g, aw[b].level], [300, "f", 3000]);
+  assert.deepStrictEqual([d, e].map(place), [1, 1]);                          // a group of one still has a first
+  assert.deepStrictEqual([none, idle, gone].map(place), [0, 0, 0]);           // not set, no rated game, dropped out
+  assert.deepStrictEqual([t1, t2, t3].map(place), [1, 1, 0]);                 // a shared first leaves no second
+  assert.deepStrictEqual([u1, u2, u3].map(place), [1, 2, 2]);                 // a shared second
+  throwsCode(() => L.apply(st, "player.update", { id: a, g: "x" }, true), "invalid");
+  L.apply(st, "player.update", { id: b, g: "" }, true);                      // cleared: out of the running, the next moves up
+  assert.strictEqual("g" in st.players[b], false);
+  assert.deepStrictEqual([b, a, c].map(id => (L.awards(st)[id] || {}).place || 0), [0, 1, 2]);
+});
+
 test("ratings as played: each game in order, as the old site; the setting re-rates the season both ways", () => {
   const st = L.emptyState("T");
   assert.strictEqual(st.league.rating, "average");

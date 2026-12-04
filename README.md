@@ -77,3 +77,7 @@ python -m unittest discover -s tests
 `backend.test.js` drives the website's database code against an in-memory stand-in for Firebase (`tests/fake-firebase`), including a second device writing at the same moment. `tests/parity.json` holds numbers written by the JavaScript rating engine that the Python engine must reproduce.
 
 The Python tests that replay Season 7 need the league CSVs, which are not in this repository, and skip themselves without them.
+
+## Trophies
+
+On Standings and on a player's own page, a trophy marks the two male and the two female players from each starting level who have gained the most rating since their own start (gold first, silver second). Counted: players still in the league, with at least one rated game, whose M or F is set on Organiser > Players. Equal gains share a place. The trophies move when a session is finished.

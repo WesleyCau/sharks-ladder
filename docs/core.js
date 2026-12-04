@@ -416,7 +416,30 @@
       p.seed = seedOf(a.seed);
       recompute(st);
     }
+    if ("g" in a) {      // male or female, used only for the trophies; "" clears it
+      if (a.g && a.g !== "m" && a.g !== "f") fail("invalid", "Choose male or female.");
+      if (a.g) p.g = a.g; else delete p.g;
+    }
   };
+  /* Trophies. Within each starting level, the two male and the two female players who have gained the most rating
+     since their own start. Counted: players still in the league, with a rated game, whose male or female is set.
+     Equal gains share a place, and a shared first leaves no second. Returns { pid: { place, gain, g, level } }. */
+  function awards(st) {
+    const seeds = toArray(st.league.seeds), groups = {}, out = {};
+    for (const p of Object.values(st.players)) {
+      const t = (st.ratings.totals || {})[p.id] || {};
+      if (!p.active || !p.g || !((t.w || 0) + (t.l || 0))) continue;
+      const level = seeds.length ? seeds.reduce((m, x) => (Math.abs(x - p.seed) < Math.abs(m - p.seed) ? x : m), seeds[0]) : p.seed;
+      const cur = st.ratings.current[p.id];
+      (groups[level + p.g] = groups[level + p.g] || []).push({ id: p.id, gain: (cur == null ? p.seed : cur) - p.seed, g: p.g, level });
+    }
+    for (const list of Object.values(groups)) {
+      list.sort((a, b) => b.gain - a.gain || (a.id < b.id ? -1 : 1));
+      let place = 0;
+      list.forEach((x, i) => { if (!i || x.gain < list[i - 1].gain) place = i + 1; if (place <= 2) out[x.id] = { place, gain: x.gain, g: x.g, level: x.level }; });
+    }
+    return out;
+  }
   /* ---------------- the season's nights, and who has said they are playing ---------------- */
   const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + "T00:00").getTime());
   /* The league's calendar. Answers close `days` days before a night at `time`; names: whether players see who is in. */
@@ -743,6 +766,6 @@
     return result;
   }
 
-  Object.assign(L, { RANKER, CLOSEST, RATINGS, playedOrder, seasonOf, availCount, availCheck, rng, allOrders, compute, roundCount, poolCount, courtsFor, targetChoices, autoTarget, poolTarget, gameTarget, BONUS_BASE, generate, isBo3, deadRound, deadGame, nextRound, summary, emptyState, normalize, apply, scoreGame, checkScore, roundReady, closeSession,
+  Object.assign(L, { RANKER, CLOSEST, RATINGS, playedOrder, awards, seasonOf, availCount, availCheck, rng, allOrders, compute, roundCount, poolCount, courtsFor, targetChoices, autoTarget, poolTarget, gameTarget, BONUS_BASE, generate, isBo3, deadRound, deadGame, nextRound, summary, emptyState, normalize, apply, scoreGame, checkScore, roundReady, closeSession,
     ActionError, OPEN_ACTIONS, MIN_POOL, MAX_POOL });
 })(typeof module !== "undefined" && module.exports ? module.exports : (window.Ladder = {}));
