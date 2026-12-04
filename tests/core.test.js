@@ -483,6 +483,12 @@ test("trophies: top two male and top two female per starting level, by rating ga
   assert.deepStrictEqual([t1, t2, t3].map(place), [1, 1, 0]);                 // a shared first leaves no second
   assert.deepStrictEqual([u1, u2, u3].map(place), [1, 2, 2]);                 // a shared second
   throwsCode(() => L.apply(st, "player.update", { id: a, g: "x" }, true), "invalid");
+  assert.strictEqual(L.apply(st, "players.gender", { set: { [a]: "m", [c]: "f", [none]: "f", [d]: "" } }, true).changed, 3);   // many at once; c was f already
+  assert.deepStrictEqual([st.players[a].g, st.players[none].g, "g" in st.players[d]], ["m", "f", false]);
+  throwsCode(() => L.apply(st, "players.gender", { set: { [a]: "f" } }, false), "pin");
+  throwsCode(() => L.apply(st, "players.gender", { set: { [a]: "q" } }, true), "invalid");
+  throwsCode(() => L.apply(st, "players.gender", { set: { nobody: "m" } }, true), "missing");
+  L.apply(st, "players.gender", { set: { [a]: "f", [none]: "", [d]: "m" } }, true);
   L.apply(st, "player.update", { id: b, g: "" }, true);                      // cleared: out of the running, the next moves up
   assert.strictEqual("g" in st.players[b], false);
   assert.deepStrictEqual([b, a, c].map(id => (L.awards(st)[id] || {}).place || 0), [0, 1, 2]);

@@ -1010,7 +1010,7 @@ function viewOrg(sub, arg) {
   const head = `<div class="row spread"><h1>Organiser</h1>${app.be.orgMode === "open" && !codeGate() ? "" : `<button class="btn small" data-act="lock">${app.be.orgMode === "account" ? "Sign out" : "Lock"}</button>`}</div>
     ${app.be.orgMode === "open" && app.be.kind === "server" ? '<p class="note"><b>No login for now.</b> Anyone with the link can use the organiser tools on this page. An organiser login can be added later.</p>' : ""}
     <div class="tabs">${tabs.map(([k, l]) => `<a class="btn small ${(sub || "") === k ? "primary" : ""}" href="#/org${k ? "/" + k : ""}">${l}</a>`).join("")}</div>`;
-  const body = sub === "players" ? orgPlayers() : sub === "history" ? orgHistory(arg) : sub === "settings" ? orgSettings() : orgSession();
+  const body = sub === "players" ? orgPlayers(arg) : sub === "history" ? orgHistory(arg) : sub === "settings" ? orgSettings() : orgSession();
   return head + body;
 }
 
@@ -1232,10 +1232,21 @@ function dangerZone(s, done) {
     ${row("Delete session", s.wasClosed ? "This session was finished once and then reopened, so Reset is switched off. Deleting removes it and its scores for good." : "Removes the session and every score in it for good.", `<button class="btn danger" data-act="askDelete" data-sid="${s.id}">Delete session</button>`)}</details>`;
 }
 
-function orgPlayers() {
-  const all = Object.values(app.st.players).sort((a, b) => a.name.localeCompare(b.name)), find = (app.form.pq || "").trim().toLowerCase();
+/* A link can carry male or female for the whole league: one letter per player, in id order (m, f, or x to leave alone). */
+function mfFromLink(arg) {
+  if (!/^mf-[mfx]+$/.test(arg || "")) return null;
+  const set = {};
+  let m = 0, f = 0;
+  [...arg.slice(3)].forEach((c, i) => { const id = "p" + (i + 1); if (c !== "x" && app.st.players[id]) { set[id] = c; if (c === "m") m++; else f++; } });
+  return m + f ? { set, m, f, n: m + f } : null;
+}
+function orgPlayers(arg) {
+  const mf = mfFromLink(arg), all = Object.values(app.st.players).sort((a, b) => a.name.localeCompare(b.name)), find = (app.form.pq || "").trim().toLowerCase();
   const list = find ? all.filter(p => p.name.toLowerCase().includes(find) || p.id === app.edit) : all;
-  return `<form class="card" data-form="addplayer"><h2>Add a player</h2>
+  return `${mf ? `<div class="card"><h2>Male and female from a link</h2>
+      <p>This link sets <b>${mf.m} male and ${mf.f} female</b> for ${mf.n} players in one go, replacing what is set for them now. They are guesses from first names, so check the list below afterwards and tap M or F to correct any.</p>${errLine("mf")}
+      <div class="row"><button class="btn primary" data-act="mfApply" data-code="${esc(arg)}">Set all ${mf.n}</button><a class="btn" href="#/org/players">Ignore</a></div></div>` : ""}
+    <form class="card" data-form="addplayer"><h2>Add a player</h2>
       <div class="row" style="align-items:flex-end"><label class="field">Name<input id="newname" type="text" autocomplete="off" value="${esc(app.form.newname || "")}"></label>
       <label class="field">Starting level${seedOptions("newseed")}</label><button class="btn primary" type="submit">Add player</button></div>${errLine("attend")}</form>
     <div class="card"><h2>Players <span class="muted num">(${all.filter(p => p.active).length} active)</span></h2>${errLine("players")}
@@ -1656,6 +1667,12 @@ const A = {
   edit: d => { app.edit = d.pid; app.form.rename = nm(d.pid); render(); },
   active: d => act("players", "player.update", { id: d.pid, active: !!d.on }),
   gender: d => act("players", "player.update", { id: d.pid, g: P(d.pid).g === d.g ? "" : d.g }),
+  mfApply: d => once("mfApply", async () => {
+    const mf = mfFromLink(d.code);
+    if (!mf) return;
+    const j = await act("mf", "players.gender", { set: mf.set }, `Male or female set for ${mf.n} players`);
+    if (j.ok) location.hash = "#/org/players";
+  }),
 };
 
 async function account(method) {

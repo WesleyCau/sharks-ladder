@@ -294,6 +294,23 @@ class Store:
             else:
                 p.pop("g", None)
 
+    def do_players_gender(self, a, org):
+        """Male or female for many players in one change: set = {pid: "m" | "f" | ""}."""
+        changed = 0
+        for pid, g in (a.get("set") or {}).items():
+            g = g or ""
+            p = self._player(pid)
+            if g and g not in ("m", "f"):
+                raise ActionError("invalid", "Choose male or female.")
+            if p.get("g", "") == g:
+                continue
+            if g:
+                p["g"] = g
+            else:
+                p.pop("g", None)
+            changed += 1
+        return dict(changed=changed)
+
     # ---- session setup -----------------------------------------------------
     def do_session_create(self, a, org):
         if self._open_session():

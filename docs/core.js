@@ -421,6 +421,19 @@
       if (a.g) p.g = a.g; else delete p.g;
     }
   };
+  /* Male or female for many players in one change: { set: { pid: "m" | "f" | "" } }. */
+  H["players.gender"] = (st, a) => {
+    const set = a.set || {};
+    let changed = 0;
+    for (const id of Object.keys(set)) {
+      const g = set[id] || "", p = getPlayer(st, id);
+      if (g && g !== "m" && g !== "f") fail("invalid", "Choose male or female.");
+      if ((p.g || "") === g) continue;
+      if (g) p.g = g; else delete p.g;
+      changed++;
+    }
+    return { changed };
+  };
   /* Trophies. Within each starting level, the two male and the two female players who have gained the most rating
      since their own start. Counted: players still in the league, with a rated game, whose male or female is set.
      Equal gains share a place, and a shared first leaves no second. Returns { pid: { place, gain, g, level } }. */

@@ -334,6 +334,9 @@ class StoreTest(unittest.TestCase):
             st.apply("player.update", dict(id=out, g="x"), org=True)
         st.apply("player.update", dict(id=out, g=""), org=True)
         self.assertNotIn("g", st.state["players"][out])
+        self.assertEqual(st.apply("players.gender", dict(set={out: "m", sub: "f"}), org=True)["changed"], 2)   # many at once
+        self.assertEqual([st.state["players"][out]["g"], st.state["players"][sub]["g"]], ["m", "f"])
+        self.assertEqual(st.apply("players.gender", dict(set={out: "", sub: "f"}), org=True)["changed"], 1)
         st.apply("player.update", dict(id=out, active=False), org=True)
         st.apply("session.delete", dict(sid=sid), org=True)
         sid2 = st.apply("session.create", dict(date="2026-11-30"), org=True)["id"]
