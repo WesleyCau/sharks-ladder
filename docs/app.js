@@ -258,8 +258,9 @@ function viewPickleball() {
   const who = id => `<a href="#/player/${id}">${esc(nm(id))}</a>`, nth = ["", "1st", "2nd", "3rd"];
   const brackets = Object.keys(brs).filter(k => k !== mine).sort((a, b) => parseInt(b, 10) - parseInt(a, 10) || (a.slice(-1) === "m" ? -1 : 1)).map(k => {
     const ids = brs[k].sort((a, b) => aw[a].place - aw[b].place || nm(a).localeCompare(nm(b))), rest = ids.filter(id => aw[id].place > 1);
-    return `<div class="s-br"><span class="s-lab">${(aw[ids[0]].level / 1000).toFixed(1)} ${aw[ids[0]].g === "f" ? "female" : "male"} champion</span>
-      ${ids.filter(id => aw[id].place === 1).map(id => `<div class="s-brtop">${who(id)}<span class="num">${fmt(rating(id))}</span></div>`).join("")}
+    /* --n: how many letters the name has, so the stylesheet can size it to fit the banner on one line */
+    return `<div class="s-br"><div class="s-brhead"><span class="s-lab">${(aw[ids[0]].level / 1000).toFixed(1)} ${aw[ids[0]].g === "f" ? "female" : "male"} champion</span><span class="num">${fmt(rating(ids[0]))}</span></div>
+      ${ids.filter(id => aw[id].place === 1).map(id => `<a class="s-brname" style="--n:${Math.max(8, nm(id).length)}" href="#/player/${id}">${esc(nm(id))}</a>`).join("")}
       ${rest.length ? `<ol>${rest.map(id => `<li><i>${nth[aw[id].place]}</i>${who(id)}<span class="num">${fmt(rating(id))}</span></li>`).join("")}</ol>` : ""}</div>`;
   }).join("");
   const go = `<div class="row s-go"><a class="btn primary" href="#/">Tonight's draw</a><a class="btn ghost" href="#/standings">The ladder</a></div>`;
